@@ -1,0 +1,194 @@
+{% extends 'base.html' %}
+
+{% block page_title %}<i class="fa-solid fa-network-wired" style="color: var(--accent-purple);"></i> Nondeterministic Finite Automaton (NFA) Construction{% endblock %}
+
+{% block content %}
+<div class="card-panel">
+    <div class="card-title">
+        <span><i class="fa-solid fa-gears"></i> NFA Pattern Configurator</span>
+        <div style="display: flex; gap: 0.4rem;">
+            <button class="btn-secondary" onclick="setNFAPattern('ATG')">Start Codon (ATG)</button>
+            <button class="btn-secondary" onclick="setNFAPattern('GAATTC')">EcoRI Site (GAATTC)</button>
+            <button class="btn-secondary" onclick="setNFAPattern('TATAAA')">TATA Box (TATAAA)</button>
+        </div>
+    </div>
+
+    <div class="grid-3">
+        <div style="grid-column: span 2;">
+            <div class="form-group">
+                <label class="form-label">DNA Sequence to Scan</label>
+                <textarea id="nfa-seq-input" class="form-textarea" placeholder="Paste DNA sequence..." style="height: 90px;">GGGCGGCGACCTCGCGGGTTTTCGCTATTTATGAAAATTTTCCGGTTTAAGGCGTTTCCGGAATTCATGATG</textarea>
+            </div>
+        </div>
+        <div>
+            <div class="form-group">
+                <label class="form-label">Target Pattern (Pattern P)</label>
+                <input type="text" id="nfa-pattern-input" class="form-control" value="ATG">
+            </div>
+            <button id="construct-nfa-btn" class="btn-primary" style="width: 100%; justify-content: center; margin-top: 0.5rem; background: linear-gradient(135deg, var(--accent-purple), #7e22ce);">
+                <i class="fa-solid fa-network-wired"></i> Construct & Simulate NFA
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Formal Definition Card -->
+<div class="card-panel">
+    <div class="card-title">
+        <span><i class="fa-solid fa-square-root-variable"></i> Formal NFA 5-Tuple Mathematical Definition M = (Q, Σ, δ, q₀, F)</span>
+    </div>
+    <div id="nfa-formal-container" style="font-family: var(--font-mono); font-size: 0.95rem; background: #070a12; padding: 1rem; border-radius: 8px; border: 1px solid var(--border-color); color: var(--accent-purple);">
+        M = (Q, Σ, δ, q₀, F) NFA where Q = {q0, q1, q2, q3}, Σ = {A, T, G, C}, q₀ = q0, F = {q3}
+    </div>
+</div>
+
+<div class="grid-2">
+    <!-- Left: State Set Transition Table -->
+    <div class="card-panel">
+        <div class="card-title">
+            <span><i class="fa-solid fa-table-cells"></i> NFA Set Transition Table δ(q, a) → {States}</span>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="nfa-table-display">
+                <thead>
+                    <tr>
+                        <th>State q</th>
+                        <th>δ(q, 'A')</th>
+                        <th>δ(q, 'T')</th>
+                        <th>δ(q, 'G')</th>
+                        <th>δ(q, 'C')</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td colspan="5" style="text-align: center; color: var(--text-muted);">Construct NFA to view set transition matrix...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Right: Interactive NFA State Diagram -->
+    <div class="card-panel">
+        <div class="card-title">
+            <span><i class="fa-solid fa-circle-nodes"></i> Interactive NFA State Diagram</span>
+            <span class="badge badge-purple" id="nfa-state-count-tag">Q = {q0..q3}</span>
+        </div>
+        <div id="nfa-graph-container" class="automata-viz-container"></div>
+    </div>
+</div>
+
+<!-- Step Simulator Control -->
+<div class="card-panel">
+    <div class="card-title">
+        <span><i class="fa-solid fa-sliders"></i> NFA Multi-State Active Set Sequence Simulation</span>
+        <span id="nfa-step-indicator" class="badge badge-purple">Step 0 / 0</span>
+    </div>
+
+    <div class="sim-controls">
+        <button class="sim-btn" id="nfa-btn-reset"><i class="fa-solid fa-rotate-left"></i></button>
+        <button class="sim-btn" id="nfa-btn-prev"><i class="fa-solid fa-backward"></i></button>
+        <button class="sim-btn" id="nfa-btn-play"><i class="fa-solid fa-play" id="nfa-play-icon"></i></button>
+        <button class="sim-btn" id="nfa-btn-next"><i class="fa-solid fa-forward"></i></button>
+
+        <div style="display: flex; align-items: center; gap: 0.5rem; margin-left: 1rem;">
+            <span style="font-size: 0.8rem; color: var(--text-secondary);">Speed:</span>
+            <input type="range" id="nfa-speed-range" min="50" max="800" value="300" style="width: 120px;">
+        </div>
+
+        <div id="nfa-current-state-box" style="margin-left: auto; font-family: var(--font-mono); font-size: 0.9rem; color: var(--accent-purple);">
+            Active States C = {q0} | Char: -
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let nfaSimulator = null;
+let currentNFAGraph = null;
+
+function setNFAPattern(p) {
+    document.getElementById('nfa-pattern-input').value = p;
+    document.getElementById('construct-nfa-btn').click();
+}
+
+async function runNFA() {
+    const sequence = document.getElementById('nfa-seq-input').value.trim();
+    const pattern = document.getElementById('nfa-pattern-input').value.trim();
+
+    try {
+        const res = await fetch('/api/analyze', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sequence, pattern, title: 'NFA Simulation', save: false })
+        });
+        const data = await res.json();
+
+        if (data.valid) {
+            const formal = data.nfa.formal;
+            const table = data.nfa.transition_table;
+            const graph = data.nfa.graph;
+            const result = data.nfa.result;
+
+            // Render 5-tuple
+            document.getElementById('nfa-formal-container').innerHTML = `
+                <div><strong>NFA Formal Definition:</strong> ${formal.tuple_string}</div>
+                <div><strong>State Set Q:</strong> {${formal.Q.join(', ')}} | <strong>Start State:</strong> ${formal.start_state} | <strong>Accept States F:</strong> {${formal.F.join(', ')}}</div>
+            `;
+
+            document.getElementById('nfa-state-count-tag').innerText = `|Q| = ${formal.Q.length} states`;
+
+            // Render Transition Table
+            const tbody = document.querySelector('#nfa-table-display tbody');
+            tbody.innerHTML = '';
+            Object.keys(table).forEach(q => {
+                const tr = document.createElement('tr');
+                const isAccept = q == pattern.length;
+                const formatSet = (arr) => arr.length ? `{${arr.map(x=>'q'+x).join(', ')}}` : '∅';
+
+                tr.innerHTML = `
+                    <td><strong style="color: ${isAccept ? 'var(--accent-teal)' : 'var(--accent-purple)'}">q${q} ${isAccept ? '(Accept)' : ''}</strong></td>
+                    <td>${formatSet(table[q]['A'])}</td>
+                    <td>${formatSet(table[q]['T'])}</td>
+                    <td>${formatSet(table[q]['G'])}</td>
+                    <td>${formatSet(table[q]['C'])}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // Render Graph
+            currentNFAGraph = graph;
+            AutomataViz.renderGraph('nfa-graph-container', graph, [0]);
+
+            // Setup Simulator
+            if (result.state_history && result.state_history.length > 0) {
+                nfaSimulator = new AutomataSimulator(result.state_history, (stepData, stepIdx, totalSteps) => {
+                    document.getElementById('nfa-step-indicator').innerText = `Step ${stepIdx} / ${totalSteps - 1}`;
+                    const activeNames = stepData.active_names ? stepData.active_names.join(', ') : 'q0';
+                    document.getElementById('nfa-current-state-box').innerText = `Active States C = {${activeNames}} | Char: '${stepData.char}' ${stepData.is_accept ? '★ MATCH ACCEPT' : ''}`;
+                    
+                    // Highlight Graph Nodes
+                    AutomataViz.renderGraph('nfa-graph-container', currentNFAGraph, stepData.active_states || [0]);
+                });
+            }
+
+            showToast(`NFA constructed! Found ${result.match_count} matches in ${result.time_ms} ms.`, 'success');
+        } else {
+            showToast(data.error || 'NFA Construction failed.', 'error');
+        }
+    } catch (err) {
+        showToast('Error during NFA execution.', 'error');
+    }
+}
+
+document.getElementById('construct-nfa-btn').addEventListener('click', runNFA);
+document.getElementById('nfa-btn-play').addEventListener('click', () => nfaSimulator && (nfaSimulator.isPlaying ? nfaSimulator.pause() : nfaSimulator.play()));
+document.getElementById('nfa-btn-next').addEventListener('click', () => nfaSimulator && nfaSimulator.stepForward());
+document.getElementById('nfa-btn-prev').addEventListener('click', () => nfaSimulator && nfaSimulator.stepBackward());
+document.getElementById('nfa-btn-reset').addEventListener('click', () => nfaSimulator && nfaSimulator.reset());
+document.getElementById('nfa-speed-range').addEventListener('input', (e) => nfaSimulator && nfaSimulator.setSpeed(parseInt(e.target.value)));
+
+document.addEventListener('DOMContentLoaded', () => {
+    runNFA();
+});
+</script>
+{% endblock %}

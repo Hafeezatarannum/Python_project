@@ -1,0 +1,164 @@
+{% extends 'base.html' %}
+
+{% block page_title %}<i class="fa-solid fa-vial-virus" style="color: var(--accent-teal);"></i> DNA Sequence Parser & Dataset Input{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+    <!-- Left Column: Input & Upload -->
+    <div class="card-panel">
+        <div class="card-title">
+            <span><i class="fa-solid fa-file-code"></i> DNA Dataset Input</span>
+            <div style="display: flex; gap: 0.4rem;">
+                <button class="btn-secondary" data-sample="lambda_phage" data-target="dna-text-input">Lambda Phage</button>
+                <button class="btn-secondary" data-sample="brca1_exon" data-target="dna-text-input">BRCA1 Exon</button>
+                <button class="btn-secondary" data-sample="sars_cov2" data-target="dna-text-input">SARS-CoV-2</button>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Upload TXT / FASTA File</label>
+            <input type="file" id="fasta-file-input" accept=".fasta,.fa,.txt" class="form-control">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Sequence Content (FASTA or Plain Text)</label>
+            <textarea id="dna-text-input" class="form-textarea" placeholder="Paste DNA sequence here (e.g. >Header\nATGCGATCGATCG...)" style="height: 180px;"></textarea>
+        </div>
+
+        <button id="parse-dna-btn" class="btn-primary" style="width: 100%; justify-content: center;">
+            <i class="fa-solid fa-filter"></i> Clean, Validate & Parse Sequence (Σ = {A, T, G, C})
+        </button>
+    </div>
+
+    <!-- Right Column: Parser Results & Chart -->
+    <div class="card-panel">
+        <div class="card-title">
+            <span><i class="fa-solid fa-chart-pie"></i> Sequence Composition & Nucleotide Metrics</span>
+        </div>
+
+        <div id="parse-status-badge" style="margin-bottom: 1rem;">
+            <span class="badge badge-blue">Awaiting Input...</span>
+        </div>
+
+        <div class="grid-4 mb-4">
+            <div class="stat-card" style="padding: 0.75rem;">
+                <div>
+                    <div class="stat-value base-A" id="count-A">0</div>
+                    <div class="stat-label">Adenine (A)</div>
+                </div>
+            </div>
+            <div class="stat-card" style="padding: 0.75rem;">
+                <div>
+                    <div class="stat-value base-T" id="count-T">0</div>
+                    <div class="stat-label">Thymine (T)</div>
+                </div>
+            </div>
+            <div class="stat-card" style="padding: 0.75rem;">
+                <div>
+                    <div class="stat-value base-G" id="count-G">0</div>
+                    <div class="stat-label">Guanine (G)</div>
+                </div>
+            </div>
+            <div class="stat-card" style="padding: 0.75rem;">
+                <div>
+                    <div class="stat-value base-C" id="count-C">0</div>
+                    <div class="stat-label">Cytosine (C)</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid-2 mb-4">
+            <div class="stat-card">
+                <div>
+                    <div class="stat-value" id="stat-total-len">0 bp</div>
+                    <div class="stat-label">Total Valid Nucleotides</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div>
+                    <div class="stat-value" id="stat-gc-content">0.0 %</div>
+                    <div class="stat-label">GC Content (G+C / Total)</div>
+                </div>
+            </div>
+        </div>
+
+        <div style="height: 220px; position: relative;">
+            <canvas id="nucleotide-chart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Cleaned Sequence Viewer -->
+<div class="card-panel">
+    <div class="card-title">
+        <span><i class="fa-solid fa-align-left"></i> Parsed & Cleaned Sequence Output</span>
+        <span id="seq-length-tag" class="badge badge-teal">0 bp</span>
+    </div>
+    <div id="cleaned-sequence-display" class="sequence-container">
+        Sequence output will appear here after parsing...
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// File Upload Listener
+document.getElementById('fasta-file-input').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+        document.getElementById('dna-text-input').value = event.target.result;
+        showToast(`Uploaded file: ${file.name}`, 'info');
+    };
+    reader.readAsText(file);
+});
+
+// Parse Button Listener
+document.getElementById('parse-dna-btn').addEventListener('click', async () => {
+    const rawInput = document.getElementById('dna-text-input').value;
+    if (!rawInput.trim()) {
+        showToast('Please provide a DNA sequence input.', 'error');
+        return;
+    }
+
+    try {
+        const res = await fetch('/api/analyze', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sequence: rawInput, pattern: 'ATG', title: 'Parser Validation', save: false })
+        });
+        const data = await res.json();
+
+        if (data.valid && data.parsed) {
+            const p = data.parsed;
+            document.getElementById('count-A').innerText = p.counts.A.toLocaleString();
+            document.getElementById('count-T').innerText = p.counts.T.toLocaleString();
+            document.getElementById('count-G').innerText = p.counts.G.toLocaleString();
+            document.getElementById('count-C').innerText = p.counts.C.toLocaleString();
+
+            document.getElementById('stat-total-len').innerText = `${p.length.toLocaleString()} bp`;
+            document.getElementById('stat-gc-content').innerText = `${p.gc_content} %`;
+            document.getElementById('seq-length-tag').innerText = `${p.length.toLocaleString()} bp`;
+
+            document.getElementById('cleaned-sequence-display').innerHTML = formatSequenceHTML(p.sequence);
+
+            const badgeEl = document.getElementById('parse-status-badge');
+            if (p.cleaned) {
+                badgeEl.innerHTML = `<span class="badge badge-amber"><i class="fa-solid fa-triangle-exclamation"></i> Sanitized: Non-DNA characters (${p.invalid_chars.join(', ')}) filtered.</span>`;
+            } else {
+                badgeEl.innerHTML = `<span class="badge badge-teal"><i class="fa-solid fa-check"></i> Strictly Valid DNA Sequence over Σ = {A, T, G, C}</span>`;
+            }
+
+            DNACharts.renderNucleotideChart('nucleotide-chart', p.counts);
+            showToast('Sequence parsed and verified successfully!', 'success');
+        } else {
+            showToast(data.error || 'Parsing failed.', 'error');
+        }
+    } catch (err) {
+        showToast('Error during sequence parsing.', 'error');
+    }
+});
+</script>
+{% endblock %}

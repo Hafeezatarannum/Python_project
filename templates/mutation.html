@@ -1,0 +1,183 @@
+{% extends 'base.html' %}
+
+{% block page_title %}<i class="fa-solid fa-code-compare" style="color: var(--accent-amber);"></i> DNA Mutation Detection (Needleman-Wunsch Alignment){% endblock %}
+
+{% block content %}
+<div class="card-panel">
+    <div class="card-title">
+        <span><i class="fa-solid fa-vials"></i> Reference vs Observed Sequence Pair</span>
+        <button class="btn-secondary" id="load-sample-mut-btn">Inject Sample Mutations (SNPs/InDels)</button>
+    </div>
+
+    <div class="grid-2">
+        <div>
+            <div class="form-group">
+                <label class="form-label">Reference DNA Sequence (wild-type)</label>
+                <textarea id="mut-ref-input" class="form-textarea" placeholder="Enter reference sequence..." style="height: 110px;">ATGCGATCGATCGATCGATCGATCGATCGATC</textarea>
+            </div>
+        </div>
+        <div>
+            <div class="form-group">
+                <label class="form-label">Observed DNA Sequence (mutated / variant)</label>
+                <textarea id="mut-obs-input" class="form-textarea" placeholder="Enter observed sequence..." style="height: 110px;">ATGCGATCGCTCGATCGATACGATCGATC</textarea>
+            </div>
+        </div>
+    </div>
+
+    <button id="run-mutation-btn" class="btn-primary" style="width: 100%; justify-content: center; background: linear-gradient(135deg, var(--accent-amber), #d97706);">
+        <i class="fa-solid fa-magnifying-glass-chart"></i> Align Sequences & Detect Substitution / Insertion / Deletion Mutations
+    </button>
+</div>
+
+<!-- Mutation Stats Cards -->
+<div class="grid-4 mb-4">
+    <div class="stat-card">
+        <div class="stat-icon blue"><i class="fa-solid fa-percent"></i></div>
+        <div>
+            <div class="stat-value" id="mut-identity-val">0.0 %</div>
+            <div class="stat-label">Sequence Identity</div>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-icon amber"><i class="fa-solid fa-arrows-rotate"></i></div>
+        <div>
+            <div class="stat-value" id="mut-sub-val">0</div>
+            <div class="stat-label">Substitutions (SNPs)</div>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-icon teal"><i class="fa-solid fa-plus-minus"></i></div>
+        <div>
+            <div class="stat-value" id="mut-ins-val">0</div>
+            <div class="stat-label">Insertions (+InDels)</div>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-icon purple"><i class="fa-solid fa-trash-can"></i></div>
+        <div>
+            <div class="stat-value" id="mut-del-val">0</div>
+            <div class="stat-label">Deletions (-InDels)</div>
+        </div>
+    </div>
+</div>
+
+<!-- Alignment View -->
+<div class="card-panel">
+    <div class="card-title">
+        <span><i class="fa-solid fa-align-center"></i> Needleman-Wunsch Global Pairwise Alignment</span>
+        <span class="badge badge-amber" id="alignment-score-tag">Score: 0</span>
+    </div>
+    <div class="alignment-box" id="alignment-display">
+<span class="alignment-ref">REF:  ATGCGATCGATCGATCGATCGATCGATCGATC</span>
+<span class="alignment-sym">SYM:  |||||||| |||||||| ||||||||||||||</span>
+<span class="alignment-obs">OBS:  ATGCGATC-GCTCGATCGATACGATCGATC-</span>
+    </div>
+</div>
+
+<!-- Mutation List Table -->
+<div class="card-panel">
+    <div class="card-title">
+        <span><i class="fa-solid fa-list-check"></i> Classified Mutation Details</span>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table" id="mutation-table-display">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Mutation Type</th>
+                    <th>Ref Position (1-based)</th>
+                    <th>Reference Base</th>
+                    <th>Observed Base</th>
+                    <th>Clinical / Genomic Impact</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Run alignment to detect mutations...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('load-sample-mut-btn').addEventListener('click', () => {
+    document.getElementById('mut-ref-input').value = 'ATGCGATCGATCGATCGATCGATCGATCGATC';
+    document.getElementById('mut-obs-input').value = 'ATGCGATCCCTCGATCGAT-GATCGATCGATC';
+    showToast('Loaded sample mutation sequence pair.', 'info');
+    document.getElementById('run-mutation-btn').click();
+});
+
+document.getElementById('run-mutation-btn').addEventListener('click', async () => {
+    const refSeq = document.getElementById('mut-ref-input').value.trim();
+    const obsSeq = document.getElementById('mut-obs-input').value.trim();
+
+    if (!refSeq || !obsSeq) {
+        showToast('Please provide both Reference and Observed sequences.', 'error');
+        return;
+    }
+
+    try {
+        const res = await fetch('/api/mutate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ref_sequence: refSeq, obs_sequence: obsSeq })
+        });
+        const data = await res.json();
+
+        if (data.valid) {
+            document.getElementById('mut-identity-val').innerText = `${data.identity_percent} %`;
+            document.getElementById('mut-sub-val').innerText = data.counts.substitution;
+            document.getElementById('mut-ins-val').innerText = data.counts.insertion;
+            document.getElementById('mut-del-val').innerText = data.counts.deletion;
+            document.getElementById('alignment-score-tag').innerText = `Alignment Score: ${data.alignment_score}`;
+
+            // Alignment display
+            document.getElementById('alignment-display').innerHTML = `
+<span class="alignment-ref">REF: ${data.aligned_ref}</span>
+<span class="alignment-sym">SYM: ${data.alignment_symbols}</span>
+<span class="alignment-obs">OBS: ${data.aligned_obs}</span>
+            `;
+
+            // Table display
+            const tbody = document.querySelector('#mutation-table-display tbody');
+            tbody.innerHTML = '';
+
+            if (data.mutations.length > 0) {
+                data.mutations.forEach((mut, idx) => {
+                    const tr = document.createElement('tr');
+                    let typeBadge = 'badge-amber';
+                    if (mut.type === 'Insertion') typeBadge = 'badge-teal';
+                    if (mut.type === 'Deletion') typeBadge = 'badge-rose';
+
+                    tr.innerHTML = `
+                        <td>${idx + 1}</td>
+                        <td><span class="badge ${typeBadge}">${mut.type}</span></td>
+                        <td>Pos ${mut.position}</td>
+                        <td><strong class="base-${mut.ref_base}">${mut.ref_base}</strong></td>
+                        <td><strong class="base-${mut.obs_base}">${mut.obs_base}</strong></td>
+                        <td>${mut.details}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } else {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--accent-emerald);">100% Sequence Identity - No mutations detected!</td></tr>`;
+            }
+
+            showToast(`Mutation detection complete! Total ${data.counts.total} mutations found.`, 'success');
+        } else {
+            showToast(data.error || 'Mutation alignment failed.', 'error');
+        }
+    } catch (err) {
+        showToast('Error during mutation analysis.', 'error');
+    }
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('run-mutation-btn').click();
+});
+</script>
+{% endblock %}

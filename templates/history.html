@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+
+{% block page_title %}<i class="fa-solid fa-clock-rotate-left" style="color: var(--accent-blue);"></i> SQLite Database Analysis History{% endblock %}
+
+{% block content %}
+<div class="card-panel">
+    <div class="card-title">
+        <span><i class="fa-solid fa-database"></i> Stored Analysis History</span>
+        <span class="badge badge-blue">Total Records: {{ history|length }}</span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Date & Time</th>
+                    <th>Title</th>
+                    <th>Pattern</th>
+                    <th>Seq Length</th>
+                    <th>Matches</th>
+                    <th>DFA (ms)</th>
+                    <th>NFA (ms)</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if history %}
+                    {% for h in history %}
+                    <tr>
+                        <td>#{{ h.id }}</td>
+                        <td style="font-size: 0.8rem; color: var(--text-secondary);">{{ h.created_at }}</td>
+                        <td><strong>{{ h.title }}</strong></td>
+                        <td><span class="badge badge-amber">{{ h.pattern }}</span></td>
+                        <td>{{ "{:,}".format(h.sequence_length) }} bp</td>
+                        <td><span class="badge badge-teal">{{ h.match_count }}</span></td>
+                        <td>{{ "%.4f"|format(h.dfa_time_ms) }}</td>
+                        <td>{{ "%.4f"|format(h.nfa_time_ms) }}</td>
+                        <td>
+                            <div style="display: flex; gap: 0.4rem;">
+                                <a href="{{ url_for('results_page', id=h.id) }}" class="btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.75rem;">
+                                    View
+                                </a>
+                                <a href="{{ url_for('download_pdf', analysis_id=h.id) }}" class="btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; color: var(--accent-rose);">
+                                    PDF
+                                </a>
+                                <form method="POST" action="{{ url_for('delete_history', analysis_id=h.id) }}" onsubmit="return confirm('Delete this analysis record?');">
+                                    <button type="submit" class="btn-danger" style="padding: 0.3rem 0.5rem; font-size: 0.75rem;">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="9" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                            No history records found in SQLite database.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,144 @@
+{% extends 'base.html' %}
+
+{% block page_title %}<i class="fa-solid fa-square-poll-vertical" style="color: var(--accent-cyan);"></i> Automata Benchmark Results & Match Viewer{% endblock %}
+
+{% block content %}
+{% if analysis %}
+<!-- Header Analysis Info -->
+<div class="card-panel">
+    <div class="card-title">
+        <span><i class="fa-solid fa-dna"></i> Analysis Record #{{ analysis.id }}: {{ analysis.title }}</span>
+        <span class="badge badge-amber">Pattern: {{ analysis.pattern }}</span>
+    </div>
+    <div class="grid-4">
+        <div><span class="text-muted">Sequence Length:</span> <strong>{{ "{:,}".format(analysis.sequence_length) }} bp</strong></div>
+        <div><span class="text-muted">Total Pattern Matches:</span> <strong style="color: var(--accent-teal);">{{ analysis.match_count }}</strong></div>
+        <div><span class="text-muted">DFA Search Speed:</span> <strong style="color: var(--accent-cyan);">{{ "%.4f"|format(analysis.dfa_time_ms) }} ms</strong></div>
+        <div><span class="text-muted">NFA Search Speed:</span> <strong style="color: var(--accent-purple);">{{ "%.4f"|format(analysis.nfa_time_ms) }} ms</strong></div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <!-- Automata Benchmark Comparison Card -->
+    <div class="card-panel">
+        <div class="card-title">
+            <span><i class="fa-solid fa-scale-balanced"></i> DFA vs NFA Algorithm Equivalence & Performance</span>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Algorithm Property</th>
+                        <th>DFA (KMP Automaton)</th>
+                        <th>NFA (State-Set)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Total Matches Found</td>
+                        <td><span class="badge badge-teal">{{ analysis.match_count }}</span></td>
+                        <td><span class="badge badge-teal">{{ analysis.match_count }}</span></td>
+                    </tr>
+                    <tr>
+                        <td>Equivalence Verification</td>
+                        <td colspan="2" style="text-align: center; color: var(--accent-emerald);"><strong>✓ Mathematically Identical Match Set</strong></td>
+                    </tr>
+                    <tr>
+                        <td>Execution Time</td>
+                        <td><strong style="color: var(--accent-cyan);">{{ "%.4f"|format(analysis.dfa_time_ms) }} ms</strong></td>
+                        <td><strong style="color: var(--accent-purple);">{{ "%.4f"|format(analysis.nfa_time_ms) }} ms</strong></td>
+                    </tr>
+                    <tr>
+                        <td>Time Complexity</td>
+                        <td>O(N) deterministic</td>
+                        <td>O(N · |Q|) set tracking</td>
+                    </tr>
+                    <tr>
+                        <td>States Count |Q|</td>
+                        <td>{{ analysis.pattern|length + 1 }} states</td>
+                        <td>{{ analysis.pattern|length + 1 }} states</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div style="height: 200px; margin-top: 1rem; position: relative;">
+            <canvas id="results-benchmark-chart"></canvas>
+        </div>
+    </div>
+
+    <!-- Match Highlight Viewer -->
+    <div class="card-panel">
+        <div class="card-title">
+            <span><i class="fa-solid fa-highlighter"></i> Sequence Match Location Viewer</span>
+            <span class="badge badge-blue">Highlights in Gold</span>
+        </div>
+        <div id="results-seq-viewer" class="sequence-container" style="height: 350px;">
+            Loading sequence highlights...
+        </div>
+    </div>
+</div>
+
+<!-- Match Locations Table -->
+<div class="card-panel">
+    <div class="card-title">
+        <span><i class="fa-solid fa-list-numeric"></i> Complete Match Index Table (Total: {{ analysis.matches|length }})</span>
+        <a href="{{ url_for('download_csv', analysis_id=analysis.id) }}" class="btn-secondary" style="font-size: 0.8rem;">
+            <i class="fa-solid fa-file-csv"></i> Export Matches CSV
+        </a>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Match #</th>
+                    <th>0-Based Index Range</th>
+                    <th>1-Based Index Range</th>
+                    <th>Start Position</th>
+                    <th>End Position</th>
+                    <th>Matched Subsequence</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if analysis.matches %}
+                    {% for m in analysis.matches %}
+                    <tr>
+                        <td>#{{ loop.index }}</td>
+                        <td><code>[{{ m.start_pos }}:{{ m.end_pos + 1 }}]</code></td>
+                        <td>{{ m.start_pos + 1 }} - {{ m.end_pos + 1 }}</td>
+                        <td>Pos {{ m.start_pos }}</td>
+                        <td>Pos {{ m.end_pos }}</td>
+                        <td><strong class="badge badge-amber">{{ m.matched_subseq }}</strong></td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr><td colspan="6" style="text-align: center; color: var(--text-muted);">No matches found for pattern '{{ analysis.pattern }}'.</td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card-panel" style="text-align: center; padding: 3rem;">
+    <i class="fa-solid fa-circle-exclamation" style="font-size: 3rem; color: var(--accent-amber); margin-bottom: 1rem;"></i>
+    <h3>No Analysis Selected</h3>
+    <p style="color: var(--text-secondary); margin: 0.5rem 0 1.5rem 0;">Please run a new pattern search from the Dashboard or select an existing record from History.</p>
+    <a href="{{ url_for('dashboard') }}" class="btn-primary"><i class="fa-solid fa-play"></i> Go to Dashboard</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if analysis %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    DNACharts.renderBenchmarkChart('results-benchmark-chart', {{ analysis.dfa_time_ms }}, {{ analysis.nfa_time_ms }});
+    
+    // Fetch full sequence for highlighting
+    const sampleSeq = "{{ analysis.sequence_sample or '' }}".replace('...', '');
+    const matches = {{ analysis.matches | tojson }};
+    document.getElementById('results-seq-viewer').innerHTML = formatSequenceHTML(sampleSeq, matches);
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,195 @@
+{% extends 'base.html' %}
+
+{% block page_title %}<i class="fa-solid fa-diagram-next" style="color: var(--accent-cyan);"></i> Deterministic Finite Automaton (DFA) Construction{% endblock %}
+
+{% block content %}
+<div class="card-panel">
+    <div class="card-title">
+        <span><i class="fa-solid fa-gears"></i> DFA Pattern Configurator</span>
+        <div style="display: flex; gap: 0.4rem;">
+            <button class="btn-secondary" onclick="setDFAPattern('ATG')">Start Codon (ATG)</button>
+            <button class="btn-secondary" onclick="setDFAPattern('GAATTC')">EcoRI Site (GAATTC)</button>
+            <button class="btn-secondary" onclick="setDFAPattern('TATAAA')">TATA Box (TATAAA)</button>
+        </div>
+    </div>
+
+    <div class="grid-3">
+        <div style="grid-column: span 2;">
+            <div class="form-group">
+                <label class="form-label">DNA Sequence to Scan</label>
+                <textarea id="dfa-seq-input" class="form-textarea" placeholder="Paste DNA sequence..." style="height: 90px;">GGGCGGCGACCTCGCGGGTTTTCGCTATTTATGAAAATTTTCCGGTTTAAGGCGTTTCCGGAATTCATGATG</textarea>
+            </div>
+        </div>
+        <div>
+            <div class="form-group">
+                <label class="form-label">Target Pattern (Pattern P)</label>
+                <input type="text" id="dfa-pattern-input" class="form-control" value="ATG">
+            </div>
+            <button id="construct-dfa-btn" class="btn-primary" style="width: 100%; justify-content: center; margin-top: 0.5rem;">
+                <i class="fa-solid fa-diagram-next"></i> Construct & Simulate DFA
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Formal Definition Card -->
+<div class="card-panel">
+    <div class="card-title">
+        <span><i class="fa-solid fa-square-root-variable"></i> Formal 5-Tuple Mathematical Definition M = (Q, Σ, δ, q₀, F)</span>
+    </div>
+    <div id="dfa-formal-container" style="font-family: var(--font-mono); font-size: 0.95rem; background: #070a12; padding: 1rem; border-radius: 8px; border: 1px solid var(--border-color); color: var(--accent-cyan);">
+        M = (Q, Σ, δ, q₀, F) where Q = {q0, q1, q2, q3}, Σ = {A, T, G, C}, q₀ = q0, F = {q3}
+    </div>
+</div>
+
+<div class="grid-2">
+    <!-- Left: Transition Matrix Table -->
+    <div class="card-panel">
+        <div class="card-title">
+            <span><i class="fa-solid fa-table-cells"></i> DFA Transition Table δ(q, a)</span>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="dfa-table-display">
+                <thead>
+                    <tr>
+                        <th>State q</th>
+                        <th>δ(q, 'A')</th>
+                        <th>δ(q, 'T')</th>
+                        <th>δ(q, 'G')</th>
+                        <th>δ(q, 'C')</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td colspan="5" style="text-align: center; color: var(--text-muted);">Construct DFA to view transition matrix...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Right: Interactive State Diagram -->
+    <div class="card-panel">
+        <div class="card-title">
+            <span><i class="fa-solid fa-circle-nodes"></i> Interactive DFA State Diagram</span>
+            <span class="badge badge-teal" id="dfa-state-count-tag">Q = {q0..q3}</span>
+        </div>
+        <div id="dfa-graph-container" class="automata-viz-container"></div>
+    </div>
+</div>
+
+<!-- Step Simulator Control -->
+<div class="card-panel">
+    <div class="card-title">
+        <span><i class="fa-solid fa-sliders"></i> DFA Step-by-Step Sequence Execution Simulation</span>
+        <span id="dfa-step-indicator" class="badge badge-blue">Step 0 / 0</span>
+    </div>
+
+    <div class="sim-controls">
+        <button class="sim-btn" id="dfa-btn-reset"><i class="fa-solid fa-rotate-left"></i></button>
+        <button class="sim-btn" id="dfa-btn-prev"><i class="fa-solid fa-backward"></i></button>
+        <button class="sim-btn" id="dfa-btn-play"><i class="fa-solid fa-play" id="dfa-play-icon"></i></button>
+        <button class="sim-btn" id="dfa-btn-next"><i class="fa-solid fa-forward"></i></button>
+
+        <div style="display: flex; align-items: center; gap: 0.5rem; margin-left: 1rem;">
+            <span style="font-size: 0.8rem; color: var(--text-secondary);">Speed:</span>
+            <input type="range" id="dfa-speed-range" min="50" max="800" value="300" style="width: 120px;">
+        </div>
+
+        <div id="dfa-current-state-box" style="margin-left: auto; font-family: var(--font-mono); font-size: 0.9rem; color: var(--accent-amber);">
+            Current State: q0 | Symbol: -
+        </div>
+    </div>
+
+    <div id="dfa-step-sequence-view" class="sequence-container" style="margin-top: 1rem; max-height: 120px;">
+        Simulation step sequence view...
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let dfaSimulator = null;
+let currentDFAGraph = null;
+
+function setDFAPattern(p) {
+    document.getElementById('dfa-pattern-input').value = p;
+    document.getElementById('construct-dfa-btn').click();
+}
+
+async function runDFA() {
+    const sequence = document.getElementById('dfa-seq-input').value.trim();
+    const pattern = document.getElementById('dfa-pattern-input').value.trim();
+
+    try {
+        const res = await fetch('/api/analyze', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sequence, pattern, title: 'DFA Simulation', save: false })
+        });
+        const data = await res.json();
+
+        if (data.valid) {
+            const formal = data.dfa.formal;
+            const table = data.dfa.transition_table;
+            const graph = data.dfa.graph;
+            const result = data.dfa.result;
+
+            // Render 5-tuple
+            document.getElementById('dfa-formal-container').innerHTML = `
+                <div><strong>Formal Definition:</strong> ${formal.tuple_string}</div>
+                <div><strong>State Set Q:</strong> {${formal.Q.join(', ')}} | <strong>Start State:</strong> ${formal.start_state} | <strong>Accept States F:</strong> {${formal.F.join(', ')}}</div>
+            `;
+
+            document.getElementById('dfa-state-count-tag').innerText = `|Q| = ${formal.Q.length} states`;
+
+            // Render Transition Table
+            const tbody = document.querySelector('#dfa-table-display tbody');
+            tbody.innerHTML = '';
+            Object.keys(table).forEach(q => {
+                const tr = document.createElement('tr');
+                const isAccept = q == pattern.length;
+                tr.innerHTML = `
+                    <td><strong style="color: ${isAccept ? 'var(--accent-teal)' : 'var(--accent-cyan)'}">q${q} ${isAccept ? '(Accept)' : ''}</strong></td>
+                    <td>q${table[q]['A']}</td>
+                    <td>q${table[q]['T']}</td>
+                    <td>q${table[q]['G']}</td>
+                    <td>q${table[q]['C']}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // Render Graph
+            currentDFAGraph = graph;
+            AutomataViz.renderGraph('dfa-graph-container', graph, [0]);
+
+            // Setup Simulator
+            if (result.state_history && result.state_history.length > 0) {
+                dfaSimulator = new AutomataSimulator(result.state_history, (stepData, stepIdx, totalSteps) => {
+                    document.getElementById('dfa-step-indicator').innerText = `Step ${stepIdx} / ${totalSteps - 1}`;
+                    document.getElementById('dfa-current-state-box').innerText = `Current State: q${stepData.state} | Char: '${stepData.char}' ${stepData.is_accept ? '★ MATCH ACCEPT' : ''}`;
+                    
+                    // Highlight Graph Node
+                    AutomataViz.renderGraph('dfa-graph-container', currentDFAGraph, [stepData.state]);
+                });
+            }
+
+            showToast(`DFA constructed! Found ${result.match_count} matches in ${result.time_ms} ms.`, 'success');
+        } else {
+            showToast(data.error || 'DFA Construction failed.', 'error');
+        }
+    } catch (err) {
+        showToast('Error during DFA execution.', 'error');
+    }
+}
+
+document.getElementById('construct-dfa-btn').addEventListener('click', runDFA);
+document.getElementById('dfa-btn-play').addEventListener('click', () => dfaSimulator && (dfaSimulator.isPlaying ? dfaSimulator.pause() : dfaSimulator.play()));
+document.getElementById('dfa-btn-next').addEventListener('click', () => dfaSimulator && dfaSimulator.stepForward());
+document.getElementById('dfa-btn-prev').addEventListener('click', () => dfaSimulator && dfaSimulator.stepBackward());
+document.getElementById('dfa-btn-reset').addEventListener('click', () => dfaSimulator && dfaSimulator.reset());
+document.getElementById('dfa-speed-range').addEventListener('input', (e) => dfaSimulator && dfaSimulator.setSpeed(parseInt(e.target.value)));
+
+document.addEventListener('DOMContentLoaded', () => {
+    runDFA();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+
+{% block page_title %}<i class="fa-solid fa-book-bookmark" style="color: var(--accent-cyan);"></i> Theory of Computation Capstone Overview{% endblock %}
+
+{% block content %}
+<div class="card-panel">
+    <div class="card-title">
+        <span><i class="fa-solid fa-graduation-cap"></i> Project Overview: DNA Sequence Pattern Recognition Using Automata</span>
+    </div>
+    <p style="color: var(--text-secondary); line-height: 1.7; margin-bottom: 1rem;">
+        This web application serves as a comprehensive Theory of Computation (TOC) capstone project demonstrating the practical application of <strong>Finite Automata</strong> in bioinformatics and computational genomics.
+        DNA sequences can be modeled as strings over the 4-letter alphabet <strong>Σ = {A, T, G, C}</strong>, representing Adenine, Thymine, Guanine, and Cytosine.
+    </p>
+</div>
+
+<div class="grid-2">
+    <!-- DFA Theory -->
+    <div class="card-panel">
+        <div class="card-title">
+            <span><i class="fa-solid fa-diagram-next" style="color: var(--accent-cyan);"></i> Deterministic Finite Automaton (DFA)</span>
+        </div>
+        <p style="color: var(--text-secondary); line-height: 1.6; margin-bottom: 1rem;">
+            A DFA is a 5-tuple <strong>M = (Q, Σ, δ, q₀, F)</strong> where:
+        </p>
+        <ul style="color: var(--text-secondary); line-height: 1.8; margin-left: 1.5rem; margin-bottom: 1rem;">
+            <li><strong>Q</strong>: Finite set of states {q₀, q₁, ..., qₘ} corresponding to matched pattern prefix lengths.</li>
+            <li><strong>Σ</strong>: Input alphabet {A, T, G, C}.</li>
+            <li><strong>δ</strong>: Transition function δ: Q × Σ → Q constructed via Knuth-Morris-Pratt (KMP) prefix function.</li>
+            <li><strong>q₀</strong>: Initial start state (q₀).</li>
+            <li><strong>F</strong>: Set of accept final states {qₘ}.</li>
+        </ul>
+        <div style="background: #070a12; padding: 0.8rem; border-radius: 6px; font-family: var(--font-mono); font-size: 0.85rem; color: var(--accent-cyan);">
+            Complexity: O(N) linear time scanning with deterministic single-state traversal.
+        </div>
+    </div>
+
+    <!-- NFA Theory -->
+    <div class="card-panel">
+        <div class="card-title">
+            <span><i class="fa-solid fa-network-wired" style="color: var(--accent-purple);"></i> Nondeterministic Finite Automaton (NFA)</span>
+        </div>
+        <p style="color: var(--text-secondary); line-height: 1.6; margin-bottom: 1rem;">
+            An NFA allows multiple next states for a given state and input symbol. Formally:
+        </p>
+        <ul style="color: var(--text-secondary); line-height: 1.8; margin-left: 1.5rem; margin-bottom: 1rem;">
+            <li><strong>Q</strong>: States {q₀, q₁, ..., qₘ}.</li>
+            <li><strong>δ<sub>NFA</sub></strong>: State-set transition function δ: Q × Σ → P(Q).</li>
+            <li>State q₀ retains a self-loop on all symbols in Σ to begin pattern search at any nucleotide position.</li>
+            <li>Simulation maintains a set of currently active states <strong>C ⊆ Q</strong> at each step.</li>
+        </ul>
+        <div style="background: #070a12; padding: 0.8rem; border-radius: 6px; font-family: var(--font-mono); font-size: 0.85rem; color: var(--accent-purple);">
+            Complexity: O(N · |Q|) multi-state subset tracking.
+        </div>
+    </div>
+</div>
+
+<div class="card-panel">
+    <div class="card-title">
+        <span><i class="fa-solid fa-code-compare" style="color: var(--accent-amber);"></i> Needleman-Wunsch Pairwise Sequence Alignment</span>
+    </div>
+    <p style="color: var(--text-secondary); line-height: 1.7;">
+        Mutation detection utilizes dynamic programming (Needleman-Wunsch algorithm) to construct an optimal global alignment between a reference DNA sequence and an observed sequence. The algorithm classifies:
+    </p>
+    <div class="grid-3" style="margin-top: 1rem;">
+        <div style="background: #070a12; padding: 1rem; border-radius: 8px; border-left: 3px solid var(--accent-amber);">
+            <strong style="color: var(--accent-amber);">Substitutions (SNPs)</strong>
+            <p style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.4rem;">Single base replacements where reference nucleotide ≠ observed nucleotide.</p>
+        </div>
+        <div style="background: #070a12; padding: 1rem; border-radius: 8px; border-left: 3px solid var(--accent-teal);">
+            <strong style="color: var(--accent-teal);">Insertions (+InDels)</strong>
+            <p style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.4rem;">Nucleotide bases inserted into the observed sequence (gap in reference).</p>
+        </div>
+        <div style="background: #070a12; padding: 1rem; border-radius: 8px; border-left: 3px solid var(--accent-rose);">
+            <strong style="color: var(--accent-rose);">Deletions (-InDels)</strong>
+            <p style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.4rem;">Nucleotide bases deleted from the reference sequence (gap in observed).</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

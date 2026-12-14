@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}DNA Sequence Pattern Recognition Using Automata{% endblock %}</title>
+    <!-- FontAwesome & Google Fonts -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chart.js & Vis.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+    <!-- App CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <div id="app-layout">
+        <!-- Sidebar Navigation -->
+        <aside id="sidebar">
+            <div class="sidebar-header">
+                <div class="brand-logo">
+                    <i class="fa-solid fa-dna"></i>
+                </div>
+                <div>
+                    <div class="brand-title">DNA Automata</div>
+                    <div class="brand-subtitle">Pattern Recognition</div>
+                </div>
+            </div>
+            
+            <nav class="sidebar-nav">
+                <a href="{{ url_for('dashboard') }}" class="nav-item">
+                    <i class="fa-solid fa-chart-pie"></i> Dashboard
+                </a>
+                <a href="{{ url_for('dna_analyzer') }}" class="nav-item">
+                    <i class="fa-solid fa-vial-virus"></i> DNA Analyzer
+                </a>
+                <a href="{{ url_for('dfa_page') }}" class="nav-item">
+                    <i class="fa-solid fa-diagram-next"></i> DFA Construction
+                </a>
+                <a href="{{ url_for('nfa_page') }}" class="nav-item">
+                    <i class="fa-solid fa-network-wired"></i> NFA Construction
+                </a>
+                <a href="{{ url_for('mutation_page') }}" class="nav-item">
+                    <i class="fa-solid fa-code-compare"></i> Mutation Detection
+                </a>
+                <a href="{{ url_for('results_page') }}" class="nav-item">
+                    <i class="fa-solid fa-square-poll-vertical"></i> Benchmark Results
+                </a>
+                <a href="{{ url_for('reports_page') }}" class="nav-item">
+                    <i class="fa-solid fa-file-pdf"></i> Reports & Export
+                </a>
+                <a href="{{ url_for('history_page') }}" class="nav-item">
+                    <i class="fa-solid fa-clock-rotate-left"></i> Analysis History
+                </a>
+                <a href="{{ url_for('about_page') }}" class="nav-item">
+                    <i class="fa-solid fa-book-bookmark"></i> Capstone Overview
+                </a>
+            </nav>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main id="main-content">
+            <header class="top-navbar">
+                <div class="page-header-title">
+                    {% block page_title %}<i class="fa-solid fa-dna text-accent"></i> Dashboard{% endblock %}
+                </div>
+                <div class="quick-actions">
+                    <span class="badge badge-teal">Sigma = {A, T, G, C}</span>
+                    <span class="badge badge-blue">Theory of Computation</span>
+                </div>
+            </header>
+
+            <div class="content-body">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="card-panel" style="border-color: var(--accent-blue); padding: 0.75rem 1rem; margin-bottom: 1rem;">
+                                <i class="fa-solid fa-info-circle"></i> {{ message }}
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                {% block content %}{% endblock %}
+            </div>
+        </main>
+    </div>
+
+    <!-- Core Scripts -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/automata_viz.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/simulator.js') }}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

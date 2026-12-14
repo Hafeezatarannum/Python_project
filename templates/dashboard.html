@@ -1,0 +1,182 @@
+{% extends 'base.html' %}
+
+{% block page_title %}<i class="fa-solid fa-chart-pie" style="color: var(--accent-cyan);"></i> System Dashboard{% endblock %}
+
+{% block content %}
+<div class="grid-4 mb-4">
+    <div class="stat-card">
+        <div class="stat-icon blue"><i class="fa-solid fa-database"></i></div>
+        <div>
+            <div class="stat-value">{{ history|length }}</div>
+            <div class="stat-label">Saved Analyses</div>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-icon teal"><i class="fa-solid fa-microchip"></i></div>
+        <div>
+            <div class="stat-value">DFA & NFA</div>
+            <div class="stat-label">Automata Engines</div>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-icon amber"><i class="fa-solid fa-code-compare"></i></div>
+        <div>
+            <div class="stat-value">Needleman-W.</div>
+            <div class="stat-label">Mutation Classifier</div>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-icon purple"><i class="fa-solid fa-file-pdf"></i></div>
+        <div>
+            <div class="stat-value">PDF & CSV</div>
+            <div class="stat-label">Report Exporter</div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Analyzer Card -->
+<div class="card-panel">
+    <div class="card-title">
+        <span><i class="fa-solid fa-bolt"></i> Quick Analysis Launcher</span>
+        <div style="display: flex; gap: 0.5rem;">
+            <button class="btn-secondary" data-sample="lambda_phage" data-target="quick-seq-input">Load Lambda Phage</button>
+            <button class="btn-secondary" data-sample="brca1_exon" data-target="quick-seq-input">Load BRCA1 Exon</button>
+            <button class="btn-secondary" data-sample="sars_cov2" data-target="quick-seq-input">Load SARS-CoV-2</button>
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <div>
+            <div class="form-group">
+                <label class="form-label">DNA Sequence (or paste FASTA / plain text)</label>
+                <textarea id="quick-seq-input" class="form-textarea" placeholder="Paste DNA sequence (e.g., AGCTGAATTCATG...)" style="height: 120px;"></textarea>
+            </div>
+        </div>
+        <div>
+            <div class="form-group">
+                <label class="form-label">Pattern to Recognize (e.g. ATG, GAATTC, TATAAA)</label>
+                <input type="text" id="quick-pattern-input" class="form-control" value="ATG" placeholder="e.g. ATG">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Analysis Title</label>
+                <input type="text" id="quick-title-input" class="form-control" value="Quick Pattern Recognition Run">
+            </div>
+            <button id="run-quick-btn" class="btn-primary" style="width: 100%; justify-content: center;">
+                <i class="fa-solid fa-play"></i> Execute DFA & NFA Pattern Recognition
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Architecture Pipeline -->
+<div class="card-panel">
+    <div class="card-title">
+        <span><i class="fa-solid fa-sitemap"></i> TOC Capstone System Architecture Pipeline</span>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; background: #070a12; padding: 1.25rem; border-radius: 8px; border: 1px solid var(--border-color);">
+        <div class="badge badge-blue" style="padding: 0.6rem 1rem;">1. DNA Input</div>
+        <i class="fa-solid fa-arrow-right text-muted"></i>
+        <div class="badge badge-teal" style="padding: 0.6rem 1rem;">2. Sequence Parser</div>
+        <i class="fa-solid fa-arrow-right text-muted"></i>
+        <div class="badge badge-blue" style="padding: 0.6rem 1rem;">3. Pattern Selection</div>
+        <i class="fa-solid fa-arrow-right text-muted"></i>
+        <div class="badge badge-amber" style="padding: 0.6rem 1rem;">4. DFA/NFA Construction</div>
+        <i class="fa-solid fa-arrow-right text-muted"></i>
+        <div class="badge badge-rose" style="padding: 0.6rem 1rem;">5. Pattern Matching</div>
+        <i class="fa-solid fa-arrow-right text-muted"></i>
+        <div class="badge badge-teal" style="padding: 0.6rem 1rem;">6. Mutation Detection</div>
+        <i class="fa-solid fa-arrow-right text-muted"></i>
+        <div class="badge badge-blue" style="padding: 0.6rem 1rem;">7. Visualization</div>
+        <i class="fa-solid fa-arrow-right text-muted"></i>
+        <div class="badge badge-amber" style="padding: 0.6rem 1rem;">8. PDF/CSV Report</div>
+    </div>
+</div>
+
+<!-- Recent Runs Table -->
+<div class="card-panel">
+    <div class="card-title">
+        <span><i class="fa-solid fa-clock-rotate-left"></i> Recent Analysis History</span>
+        <a href="{{ url_for('history_page') }}" class="btn-secondary" style="font-size: 0.8rem; padding: 0.4rem 0.8rem;">View All</a>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Title</th>
+                    <th>Pattern</th>
+                    <th>Sequence Length</th>
+                    <th>Matches</th>
+                    <th>DFA Time</th>
+                    <th>NFA Time</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if history %}
+                    {% for item in history %}
+                    <tr>
+                        <td>#{{ item.id }}</td>
+                        <td><strong>{{ item.title }}</strong></td>
+                        <td><span class="badge badge-amber">{{ item.pattern }}</span></td>
+                        <td>{{ "{:,}".format(item.sequence_length) }} bp</td>
+                        <td><span class="badge badge-teal">{{ item.match_count }}</span></td>
+                        <td>{{ "%.4f"|format(item.dfa_time_ms) }} ms</td>
+                        <td>{{ "%.4f"|format(item.nfa_time_ms) }} ms</td>
+                        <td>
+                            <a href="{{ url_for('results_page', id=item.id) }}" class="btn-secondary" style="font-size: 0.75rem; padding: 0.3rem 0.6rem;">
+                                View Results
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                            No analysis records found. Run a pattern search above or load a sample dataset!
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('run-quick-btn').addEventListener('click', async () => {
+    const sequence = document.getElementById('quick-seq-input').value.trim();
+    const pattern = document.getElementById('quick-pattern-input').value.trim();
+    const title = document.getElementById('quick-title-input').value.trim();
+
+    if (!sequence) {
+        showToast('Please enter or load a DNA sequence first.', 'error');
+        return;
+    }
+
+    showToast('Processing DFA & NFA pattern recognition...', 'info');
+
+    try {
+        const res = await fetch('/api/analyze', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sequence, pattern, title, save: true })
+        });
+        const data = await res.json();
+
+        if (data.valid && data.analysis_id) {
+            showToast('Pattern matching complete! Redirecting to results...', 'success');
+            window.location.href = `/results?id=${data.analysis_id}`;
+        } else {
+            showToast(data.error || 'Failed to process sequence.', 'error');
+        }
+    } catch (err) {
+        showToast('Error connecting to backend API.', 'error');
+    }
+});
+</script>
+{% endblock %}
